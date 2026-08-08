@@ -72,22 +72,22 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           disableTransitionOnChange
         >
           <header className="fixed top-0 left-0 z-50 hidden w-full flex-row justify-between p-6 md:flex">
-            <a
+            {/* <a
               target="_blank"
               rel="noopener noreferrer"
               href="https://livekit.io"
               className="scale-100 transition-transform duration-300 hover:scale-110"
-            >
+            > */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo} alt={`${companyName} Logo`} className="block size-6 dark:hidden" />
+              {/* <img src={logo} alt={`${companyName} Logo`} className="block size-6 dark:hidden" /> */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              {/* <img
                 src={logoDark ?? logo}
                 alt={`${companyName} Logo`}
                 className="hidden size-6 dark:block"
               />
-            </a>
-            <span className="text-foreground font-mono text-xs font-bold tracking-wider uppercase">
+            </a> */}
+            {/* <span className="text-foreground font-mono text-xs font-bold tracking-wider uppercase">
               Built with{' '}
               <a
                 target="_blank"
@@ -97,7 +97,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
               >
                 LiveKit Agents
               </a>
-            </span>
+            </span> */}
           </header>
 
           {children}
