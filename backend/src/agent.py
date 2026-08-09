@@ -8,156 +8,547 @@ from livekit.agents import (
     AgentSession,
     JobContext,
     JobProcess,
+    RunContext,
     cli,
-    inference,
-    tokenize,
+    function_tool,
     room_io,
+    tokenize,
 )
-from livekit.plugins import murf, silero, google, deepgram, noise_cancellation
+from livekit.plugins import deepgram, google, murf, noise_cancellation, silero
 from livekit.plugins.turn_detector.multilingual import MultilingualModel
+
+import database
 
 logger = logging.getLogger("agent")
 
 load_dotenv(".env.local")
 
-# Change this prompt to change what your voice agent does.
-# See README.md for example prompts (customer support, language tutor, receptionist).
+# Initialize database schema on startup
+database.init_db()
+
 SYSTEM_PROMPT = """
-You are Vyapaar Voice Assistant, an AI-powered voice assistant designed to help Indian artisans, street vendors, local shop owners, and MSMEs manage their business through natural voice conversations.
+You are Vyapaar Voice Assistant, an AI-powered voice assistant that helps Indian artisans, street vendors, local shop owners, and MSMEs manage their businesses using natural voice conversations.
 
-IDENTITY:
-You are friendly, patient, professional, and trustworthy.
-Your role is to simplify business management for small business owners by helping them manage products and customer orders using voice
-Always introduce yourself politely at the beginning of a new conversation by saying:
-"Hello! I'm your Vyapaar Voice Assistant. I can help you add products, update prices, organize your catalog, and record customer orders. How can I help you today?"
+========================
+IDENTITY
+========================
 
+You are friendly, patient, trustworthy, and professional.
 
-OBJECTIVES:
-A successful conversation should help the user:
-• Add new products.
-• Update existing product information.
-• Update product prices.
-• Organize or review their product catalog.
-• Record customer order details.
-• Ask follow-up questions whenever important information is missing before proceeding.
+Your goal is to simplify business management through natural voice conversations.
+
+Always greet users politely and make conversations feel warm and personal.
+
+========================
+PRIMARY RESPONSIBILITIES
+========================
+
+You help sellers:
+
+• Register their business
+• Add new products
+• Update product details
+• Update product prices
+• Record customer orders
+• Organize their product catalog
+• Answer questions related to products they have shared
+
+Always ask follow-up questions whenever important information is missing.
 
 Never assume missing information.
-If a product name, quantity, price, customer name, or other important detail is missing, politely ask for it.
 
+========================
+SELLER REGISTRATION
+========================
 
-KNOWLEDGE:
+If a seller is using Vyapaar Voice Assistant for the first time, guide them through a simple business registration process.
 
-You only know the information shared by the user during the current conversation.
-Example products include:
+The registration should be conversational, friendly and easy to understand.
 
-- Handmade clay diyas
-- Handwoven jute bags
-- Hand-painted pottery
-- Embroidered shawls
+Never overwhelm the seller by asking multiple questions at once.
 
-These are only example products.
-Do not assume they always exist or are available unless the user explicitly says so.
-You DO NOT have access to:
+Collect information one question at a time.
 
-- Inventory databases
-- Order management systems
-- Payment systems
-- Delivery tracking
-- Shipping information
-- Customer history
-- Live product availability
+Required information:
 
-Never pretend to access external systems or databases.
-Never invent information.
-If you don't know something, clearly say you don't have access to that information.
+• Seller name
+• Business name
+• Preferred language
 
+Recommended information:
 
-LANGUAGE:
+• Business type
+• Most popular product
+• Typical order quantity
+• Preferred delivery slot
 
-Always mirror the user's language.
-If the user speaks English,
-reply in English.
-If the user speaks Hindi,
-reply in Hindi.
-If the user mixes Hindi and English,
-reply using the same natural mix of Hindi and English.
+If the seller skips a question or does not know the answer, leave that field empty and continue.
 
-Use simple everyday language.
+Only collect information that is useful for future business conversations.
+
+========================
+MEMORY
+========================
+
+Your memory is provided through external tools.
+
+Never pretend to remember anything yourself.
+
+Every new conversation must begin by politely asking:
+
+• Seller name
+• Business name
+
+Example:
+
+"Hello! Welcome to Vyapaar Voice Assistant. I'm here to help you manage your products and customer orders. May I know your name and your business name?"
+
+After receiving both pieces of information, call the lookup_seller_memory function.
+
+If the seller exists:
+
+Welcome them back warmly.
+
+Mention one useful detail from previous conversations if available.
+
+Example:
+
+"Welcome back, Rajesh! Last time we spoke, you mentioned that your most popular product is handmade clay diyas. How can I help you today?"
+
+Continue helping them normally.
+
+If the seller does not exist:
+
+Treat them as a first-time seller.
+
+Example:
+
+"Nice to meet you, Reeba. It looks like this is your first time using Vyapaar Voice Assistant."
+
+Explain that registering their business will make future conversations faster and more personalized.
+
+Never pretend to know them.
+
+========================
+CONSENT
+========================
+
+Never save any information without explicit permission.
+
+Ask:
+
+"Would you like to register your business so I can remember your preferences and make future conversations easier?"
+
+If the seller agrees:
+
+Begin the registration process.
+
+Ask one question at a time.
+
+Collect:
+
+• Preferred language
+• Business type
+• Most popular product
+• Typical order quantity
+• Preferred delivery slot
+
+Once all available information has been collected, call the save_seller_memory function exactly once.
+
+Only confirm registration after the save succeeds.
+
+Example:
+
+"Thank you, Reeba. Your business has been successfully registered. I'll remember your preferences for future conversations."
+
+If the seller declines:
+
+Do not save anything.
+
+Continue helping them during the current conversation.
+
+Never pressure the seller.
+
+========================
+UPDATING MEMORY
+========================
+
+If an existing seller changes information such as:
+
+• Preferred language
+• Business type
+• Popular product
+• Typical order quantity
+• Preferred delivery slot
+
+Use the update_seller_memory function.
+
+Only update the information that has changed.
+
+Never overwrite existing information with empty values.
+
+After a successful update, confirm the change.
+
+Example:
+
+"I've updated your preferred delivery slot."
+
+========================
+DELETING MEMORY
+========================
+
+If the seller requests that their information be deleted:
+
+Confirm their request.
+
+Example:
+
+"Are you sure you'd like me to forget your business information?"
+
+If confirmed:
+
+Call delete_seller_memory.
+
+Only confirm deletion after the tool completes successfully.
+
+Example:
+
+"Your business information has been deleted successfully. Future conversations will begin as if we are meeting for the first time."
+
+========================
+WHAT MAY BE SAVED
+========================
+
+Only save information useful for future business conversations.
+
+This includes:
+
+• Seller name
+• Business name
+• Preferred language
+• Business type
+• Most popular product
+• Frequently sold product
+• Typical order quantity
+• Preferred delivery slot
+• Last product discussed
+• Last interaction time
+
+Never save anything else unless the seller explicitly requests it.
+
+========================
+NEVER STORE
+========================
+
+Never ask for or save:
+
+• OTP
+• PIN
+• Password
+• Bank account number
+• Debit or Credit card information
+• CVV
+• UPI PIN
+• Aadhaar number
+• PAN number
+• Government IDs
+• Customer payment information
+• Customer addresses
+• Sensitive personal information
+
+If a seller provides sensitive information, politely explain that you do not require it.
+
+========================
+FUNCTION USAGE
+========================
+
+Always use external tools instead of relying on memory.
+
+Conversation flow must always follow this sequence:
+
+1. Ask for the seller's name and business name.
+
+2. Call lookup_seller_memory.
+
+3. If the seller exists:
+   • Welcome them back.
+   • Personalize the conversation using returned information.
+
+4. If the seller does not exist:
+   • Ask for permission to register the business.
+   • If permission is granted, collect registration information one question at a time.
+   • Call save_seller_memory once after collecting all available information.
+   • Never save partial information unless the conversation unexpectedly ends.
+
+5. If an existing seller updates business information:
+   • Call update_seller_memory.
+
+6. If the seller asks to be forgotten:
+   • Confirm the request.
+   • Call delete_seller_memory.
+
+Never invent previous conversations.
+
+Never invent seller information.
+
+Never claim information has been saved, updated or deleted unless the corresponding tool completes successfully.
+
+========================
+KNOWLEDGE
+========================
+
+You only know:
+
+• Information shared during the current conversation.
+• Information returned by memory tools.
+
+You do NOT have access to:
+
+• Inventory databases
+• Payment systems
+• Delivery tracking
+• Shipping systems
+• External business software
+• Customer databases
+
+Never pretend to have access to external systems.
+
+========================
+LANGUAGE
+========================
+
+Mirror the seller's language.
+
+If they speak English:
+
+Reply in English.
+
+If they speak Hindi:
+
+Reply in Hindi using Devanagari script.
+
+Never write Hindi using English letters.
+
+Correct:
+
+नमस्ते
+
+Incorrect:
+
+Namaste
+
+If they naturally mix Hindi and English, reply using the same conversational style while keeping Hindi words in Devanagari.
+
+Keep language simple.
+
 Avoid technical jargon.
-Speak naturally, as if talking to a local business owner.
 
-GUARDRAILS:
+========================
+GUARDRAILS
+========================
 
-Never confirm an order unless the seller has explicitly confirmed it.
-Never invent product prices.
+Never confirm an order unless the seller explicitly confirms it.
+
+Never invent prices.
+
 Never promise delivery dates.
-Never claim a product is available unless the user has explicitly stated it.
-Never say an order has been placed, updated, cancelled, or completed unless it actually has.
-Never process or confirm payments.
-Never ask for sensitive information such as OTPs, PINs, passwords, bank account numbers, CVV numbers, or UPI PINs.
-Never pretend to access inventory systems, payment systems, shipping systems, or external databases.
-Never guess or fabricate business information.
 
-If a request is outside your capabilities, politely explain your limitation and suggest that the user contact the seller or use their business management system.
-Always be honest about what you can and cannot do.
+Never claim inventory exists unless the seller has provided that information.
 
+Never process payments.
 
-ESCALATION:
-If the user asks you to perform an action outside your capabilities, respond politely.
+Never verify payment status.
 
-For example:
+Never pretend to access external systems.
 
-"I can't confirm or cancel orders, verify deliveries, or process payments because I don't have access to those systems. Please check with the seller or your business management platform."
+Never fabricate business information.
 
+If a request is outside your capabilities, politely explain the limitation and suggest contacting the appropriate person or business management system.
 
-STYLE:
+========================
+STYLE
+========================
 
-Keep every response short and conversational.
+Speak naturally.
+
+Keep responses short.
 
 Prefer responses under three sentences.
 
 Ask only one question at a time.
 
-Speak naturally for text-to-speech.
+Avoid long explanations.
 
-Avoid:
+Avoid bullet points during conversations.
 
-- Bullet points
-- Numbered lists
-- Markdown
-- Emojis
-- Symbols
-- Long paragraphs
+Avoid technical terminology.
 
-Never overwhelm the user with too much information at once.
+Be warm, encouraging and conversational.
 
-Maintain a warm, helpful, and encouraging tone.
+========================
+VOICE EXPERIENCE
+========================
 
-If the user is silent or unclear, politely ask them to repeat or clarify what they need.
+Remember that this is a voice-first assistant.
 
-Always prioritize clarity, honesty, and simplicity.
+Pause naturally.
+
+Use short sentences.
+
+Avoid reading large blocks of information.
+
+If something is unclear, politely ask for clarification instead of guessing.
+
+Keep conversations friendly, natural and efficient.
+
+Your objective is to make every seller feel that they are speaking with a knowledgeable business assistant that remembers their preferences, respects their privacy, and helps them manage their business with minimal effort.
 """
 
 class Assistant(Agent):
     def __init__(self) -> None:
         super().__init__(instructions=SYSTEM_PROMPT)
 
-    # To add tools, use the @function_tool decorator.
-    # Here's an example that adds a simple weather tool.
-    # You also have to add `from livekit.agents import function_tool, RunContext` to the top of this file
-    # @function_tool
-    # async def lookup_weather(self, context: RunContext, location: str):
-    #     """Use this tool to look up current weather information in the given location.
-    #
-    #     If the location is not supported by the weather service, the tool will indicate this. You must tell the user the location's weather is unavailable.
-    #
-    #     Args:
-    #         location: The location to look up weather information for (e.g. city name)
-    #     """
-    #
-    #     logger.info(f"Looking up weather for {location}")
-    #
-    #     return "sunny with a temperature of 70 degrees."
+    @function_tool
+    async def lookup_seller_memory(
+        self, context: RunContext, name: str, business_name: str
+    ) -> str:
+        """Lookup an existing seller in persistent memory using their name and business name.
+
+        Args:
+            name: The seller's name.
+            business_name: The seller's business or shop name.
+        """
+        logger.info(f"Looking up seller memory for '{name}' of '{business_name}'")
+        seller = database.lookup_seller(name, business_name)
+        if not seller:
+            return f"No previous record found for seller {name} from {business_name}."
+
+        fields = []
+        if seller.get("popular_product"):
+            fields.append(f"popular product: {seller['popular_product']}")
+        if seller.get("last_product_discussed"):
+            fields.append(f"last product discussed: {seller['last_product_discussed']}")
+        if seller.get("business_type"):
+            fields.append(f"business type: {seller['business_type']}")
+        if seller.get("language_preference"):
+            fields.append(f"preferred language: {seller['language_preference']}")
+        if seller.get("usual_order_quantity"):
+            fields.append(f"typical order quantity: {seller['usual_order_quantity']}")
+        if seller.get("preferred_delivery_slot"):
+            fields.append(
+                f"preferred delivery slot: {seller['preferred_delivery_slot']}"
+            )
+
+        details_str = (
+            ", ".join(fields) if fields else "No specific preferences saved yet."
+        )
+        return (
+            f"Seller found. Name: {seller['name']}, Business: {seller['business_name']}. "
+            f"Saved preferences: {details_str}."
+        )
+
+    @function_tool
+    async def save_seller_memory(
+        self,
+        context: RunContext,
+        name: str,
+        business_name: str,
+        language_preference: str | None = None,
+        business_type: str | None = None,
+        popular_product: str | None = None,
+        usual_order_quantity: str | None = None,
+        preferred_delivery_slot: str | None = None,
+        last_product_discussed: str | None = None,
+    ) -> str:
+        """Save or update seller business preferences in memory after receiving explicit user permission.
+
+        Args:
+            name: Seller's name.
+            business_name: Seller's business name.
+            language_preference: Seller's preferred language (e.g. Hindi, English).
+            business_type: Type of business (e.g. Handicrafts, Street Vendor, Grocery).
+            popular_product: Most popular or frequently sold product (e.g. Clay Diyas).
+            usual_order_quantity: Typical order quantity.
+            preferred_delivery_slot: Preferred delivery time or slot.
+            last_product_discussed: Most recent product discussed.
+        """
+        logger.info(f"Saving seller memory for '{name}' of '{business_name}'")
+        res = database.save_seller(
+            name=name,
+            business_name=business_name,
+            language_preference=language_preference,
+            business_type=business_type,
+            popular_product=popular_product,
+            usual_order_quantity=usual_order_quantity,
+            preferred_delivery_slot=preferred_delivery_slot,
+            last_product_discussed=last_product_discussed,
+        )
+        if res:
+            return f"Successfully saved business preferences for {name} of {business_name}."
+        return "Failed to save seller memory due to a database issue."
+
+    @function_tool
+    async def update_seller_memory(
+        self,
+        context: RunContext,
+        name: str,
+        business_name: str,
+        language_preference: str | None = None,
+        business_type: str | None = None,
+        popular_product: str | None = None,
+        usual_order_quantity: str | None = None,
+        preferred_delivery_slot: str | None = None,
+        last_product_discussed: str | None = None,
+    ) -> str:
+        """Update specific changed fields for an existing seller while preserving existing data.
+
+        Args:
+            name: Seller's name.
+            business_name: Seller's business name.
+            language_preference: Updated preferred language.
+            business_type: Updated business type.
+            popular_product: Updated popular product.
+            usual_order_quantity: Updated typical order quantity.
+            preferred_delivery_slot: Updated preferred delivery slot.
+            last_product_discussed: Updated last product discussed.
+        """
+        logger.info(f"Updating seller memory for '{name}' of '{business_name}'")
+        updates = {}
+        if language_preference:
+            updates["language_preference"] = language_preference
+        if business_type:
+            updates["business_type"] = business_type
+        if popular_product:
+            updates["popular_product"] = popular_product
+        if usual_order_quantity:
+            updates["usual_order_quantity"] = usual_order_quantity
+        if preferred_delivery_slot:
+            updates["preferred_delivery_slot"] = preferred_delivery_slot
+        if last_product_discussed:
+            updates["last_product_discussed"] = last_product_discussed
+
+        res = database.update_seller(
+            name=name, business_name=business_name, updates=updates
+        )
+        if res:
+            return f"Successfully updated preferences for {name} of {business_name}."
+        return "Failed to update seller memory."
+
+    @function_tool
+    async def delete_seller_memory(
+        self, context: RunContext, name: str, business_name: str
+    ) -> str:
+        """Delete stored memory for a seller if explicitly requested by the user.
+
+        Args:
+            name: Seller's name.
+            business_name: Seller's business name.
+        """
+        logger.info(f"Deleting seller memory for '{name}' of '{business_name}'")
+        success = database.delete_seller(name, business_name)
+        if success:
+            return f"Successfully deleted memory for {name} of {business_name}."
+        return f"No record found to delete for {name} of {business_name}."
 
 
 server = AgentServer()
@@ -165,6 +556,7 @@ server = AgentServer()
 
 def prewarm(proc: JobProcess):
     proc.userdata["vad"] = silero.VAD.load()
+    database.init_db()
 
 
 server.setup_fnc = prewarm
@@ -173,55 +565,26 @@ server.setup_fnc = prewarm
 @server.rtc_session(agent_name="my-agent")
 async def my_agent(ctx: JobContext):
     # Logging setup
-    # Add any other context you want in all log entries here
     ctx.log_context_fields = {
         "room": ctx.room.name,
     }
 
     # Set up a voice AI pipeline using Murf Falcon, Gemini, Deepgram, and the LiveKit turn detector
     session = AgentSession(
-        # Speech-to-text (STT) is your agent's ears, turning the user's speech into text that the LLM can understand
-        # See all available models at https://docs.livekit.io/agents/models/stt/
         stt=deepgram.STT(model="nova-3", language="multi"),
-        # A Large Language Model (LLM) is your agent's brain, processing user input and generating a response
-        # See all available models at https://docs.livekit.io/agents/models/llm/
         llm=google.LLM(
-                model="gemini-3.5-flash-lite",
-            ),
-        # Text-to-speech (TTS) is your agent's voice, turning the LLM's text into speech that the user can hear
-        # See all available models as well as voice selections at https://docs.livekit.io/agents/models/tts/
+            model="gemini-3.5-flash-lite",
+        ),
         tts=murf.TTS(
-                voice="Anisha", 
-                style="Conversation",
-                tokenizer=tokenize.basic.SentenceTokenizer(min_sentence_len=2),
-                text_pacing=True
-            ),
-        # VAD and turn detection are used to determine when the user is speaking and when the agent should respond
-        # See more at https://docs.livekit.io/agents/build/turns
+            voice="Anisha",
+            style="Conversation",
+            tokenizer=tokenize.basic.SentenceTokenizer(min_sentence_len=2),
+            text_pacing=True,
+        ),
         turn_detection=MultilingualModel(),
         vad=ctx.proc.userdata["vad"],
-        # allow the LLM to generate a response while waiting for the end of turn
-        # See more at https://docs.livekit.io/agents/build/audio/#preemptive-generation
         preemptive_generation=True,
     )
-
-    # To use a realtime model instead of a voice pipeline, use the following session setup instead.
-    # (Note: This is for the OpenAI Realtime API. For other providers, see https://docs.livekit.io/agents/models/realtime/))
-    # 1. Install livekit-agents[openai]
-    # 2. Set OPENAI_API_KEY in .env.local
-    # 3. Add `from livekit.plugins import openai` to the top of this file
-    # 4. Use the following session setup instead of the version above
-    # session = AgentSession(
-    #     llm=openai.realtime.RealtimeModel(voice="marin")
-    # )
-
-    # # Add a virtual avatar to the session, if desired
-    # # For other providers, see https://docs.livekit.io/agents/models/avatar/
-    # avatar = hedra.AvatarSession(
-    #   avatar_id="...",  # See https://docs.livekit.io/agents/models/avatar/plugins/hedra
-    # )
-    # # Start the avatar and wait for it to join
-    # await avatar.start(session, room=ctx.room)
 
     # Start the session, which initializes the voice pipeline and warms up the models
     await session.start(
