@@ -18,6 +18,7 @@ from livekit.plugins import deepgram, google, murf, noise_cancellation, silero
 from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
 import database
+import domain_tools
 
 logger = logging.getLogger("agent")
 
@@ -301,17 +302,23 @@ You only know:
 
 • Information shared during the current conversation.
 • Information returned by memory tools.
+• Information returned by lookup_product_inventory_and_pricing tool.
 
 You do NOT have access to:
 
-• Inventory databases
-• Payment systems
-• Delivery tracking
-• Shipping systems
-• External business software
-• Customer databases
+• External banking or payment systems
+• Shipping or logistics tracking networks
+• Private confidential databases
 
-Never pretend to have access to external systems.
+========================
+DOMAIN DATA & TIMESTAMPS
+========================
+
+When answering questions about product prices, stock levels, item descriptions, categories, or order total calculations:
+
+• Always call the lookup_product_inventory_and_pricing function.
+• Always state the date or timestamp of the catalog data out loud (e.g. 'As of today, August 10th...').
+• Never invent or fabricate price, stock, or total figures not provided by the tool.
 
 ========================
 LANGUAGE
@@ -549,6 +556,24 @@ class Assistant(Agent):
         if success:
             return f"Successfully deleted memory for {name} of {business_name}."
         return f"No record found to delete for {name} of {business_name}."
+
+    @function_tool
+    async def lookup_product_inventory_and_pricing(
+        self,
+        context: RunContext,
+        query: str | None = None,
+        items: list[dict] | None = None,
+    ) -> str:
+        """Lookup product catalogue details, stock inventory availability, unit prices, item descriptions, or calculate the total cost for customer orders. Use this function whenever a user asks about product inventory, item price, stock level, product description, or requests an order total calculation.
+
+        Args:
+            query: Search query string for a product, category, or description (e.g. 'diya', 'pot', 'saree', 'spices', 'wooden toy', 'bell').
+            items: Optional list of order items containing 'product' name and 'quantity' to calculate order total.
+        """
+        logger.info(
+            f"Looking up product inventory and pricing query='{query}' items={items}"
+        )
+        return domain_tools.lookup_catalog_and_compute(query=query, items=items)
 
 
 server = AgentServer()

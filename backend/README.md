@@ -178,6 +178,23 @@ Default is Google Gemini. To switch:
 
 ## Testing
 
+## Day 5: Real Domain Data & Function Tools
+
+Vyapaar Voice Assistant uses function calling to access real domain data for the **Local Commerce** track via **`lookup_product_inventory_and_pricing`**:
+
+- **Dataset**: Product catalogue database ([`src/catalog_data.json`](src/catalog_data.json)) containing items, categories, descriptions, unit prices in INR (₹), and stock quantities.
+- **Capabilities**: Item stock verification, product price queries, description lookups, and multi-item order total calculation (with quantity breakdown and stock availability alerts).
+- **Data Timestamping**: Every lookup response includes data timestamping (e.g. `"[Catalog Data Timestamp: As of today, August 10, 2026]"`).
+- **Spoken Failure & Warning Handling**: If requested order quantities exceed available inventory, the tool generates an explicit stock warning so the agent informs the customer out loud.
+
+### Testing Domain Tools
+
+Run the unit and scenario test suite:
+
+```bash
+uv run pytest tests/test_database.py tests/test_scenarios.py tests/test_domain_tools.py
+```
+
 The project includes an eval suite based on the LiveKit Agents [testing framework](https://docs.livekit.io/agents/build/testing/):
 
 ```bash

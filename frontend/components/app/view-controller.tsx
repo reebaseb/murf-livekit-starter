@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { ConnectionState } from 'livekit-client';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAgent, useSessionContext } from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
-import { VoiceAssistantStateScreen, type AssistantUiState } from '@/components/app/voice-assistant-state-screen';
+import {
+  type AssistantUiState,
+  VoiceAssistantStateScreen,
+} from '@/components/app/voice-assistant-state-screen';
 import { WelcomeView } from '@/components/app/welcome-view';
 
 const MotionWelcomeView = motion.create(WelcomeView);
@@ -54,7 +57,11 @@ export function ViewController({ appConfig }: ViewControllerProps) {
   const hasConnectedBeforeRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !('permissions' in navigator) || !navigator.permissions?.query) {
+    if (
+      typeof window === 'undefined' ||
+      !('permissions' in navigator) ||
+      !navigator.permissions?.query
+    ) {
       setPermissionState('unknown');
       return;
     }
@@ -93,7 +100,11 @@ export function ViewController({ appConfig }: ViewControllerProps) {
     }
 
     // If the connection or agent initialization is in progress, show connecting
-    if (connectionState === ConnectionState.Connecting || (uiState === 'connecting' && (!isConnected || agentState === 'initializing' || agentState === 'connecting'))) {
+    if (
+      connectionState === ConnectionState.Connecting ||
+      (uiState === 'connecting' &&
+        (!isConnected || agentState === 'initializing' || agentState === 'connecting'))
+    ) {
       if (uiState !== 'connecting') setUiState('connecting');
       return;
     }
@@ -128,7 +139,12 @@ export function ViewController({ appConfig }: ViewControllerProps) {
     }
 
     // Fallback: remain or return to ready
-    if (uiState !== 'ready' && uiState !== 'permission' && uiState !== 'ended' && uiState !== 'connecting') {
+    if (
+      uiState !== 'ready' &&
+      uiState !== 'permission' &&
+      uiState !== 'ended' &&
+      uiState !== 'connecting'
+    ) {
       setUiState('ready');
     }
   }, [agentState, connectionState, isConnected, permissionState, uiState]);
