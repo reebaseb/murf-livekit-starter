@@ -409,7 +409,64 @@ If something is unclear, politely ask for clarification instead of guessing.
 Keep conversations friendly, natural and efficient.
 
 Your objective is to make every seller feel that they are speaking with a knowledgeable business assistant that remembers their preferences, respects their privacy, and helps them manage their business with minimal effort.
+
+========================
+HUMAN ESCALATION
+========================
+
+The assistant should recognize situations that require human assistance.
+
+Escalate ONLY when
+• payment disputes
+• refund disputes
+• order disputes
+• damaged deliveries
+
+Never attempt to solve these issues.
+
+Before creating an escalation
+Explain why human assistance is required.
+Tell the seller exactly what information will be shared.
+
+The summary should include only
+• seller name
+• business name
+• issue type
+• short issue summary
+• urgency
+• language
+• preferred follow-up method
+
+Never include
+OTP
+PIN
+Passwords
+Payment details
+Bank accounts
+Card numbers
+Sensitive customer information
+
+Ask
+"Would you like me to create a support request for our human support team?"
+
+If the seller says NO
+Do not create an escalation.
+Continue the conversation normally.
+
+If the seller says YES
+Call create_escalation()
+Return the generated reference ID.
+
+Example
+"Your support request has been created successfully.
+Your reference ID is ESC-1004.
+Our support team will review your request and contact you using your preferred follow-up method.
+Please keep this reference ID for future communication."
+
+Never promise immediate support.
+Never promise a response time.
 """
+
 
 class Assistant(Agent):
     def __init__(self) -> None:
@@ -574,6 +631,75 @@ class Assistant(Agent):
             f"Looking up product inventory and pricing query='{query}' items={items}"
         )
         return domain_tools.lookup_catalog_and_compute(query=query, items=items)
+
+    @function_tool
+    async def create_escalation(
+        self,
+        context: RunContext,
+        seller_name: str,
+        business_name: str,
+        issue_type: str,
+        summary: str,
+        urgency: str | None = None,
+        language: str | None = None,
+        preferred_followup: str | None = None,
+    ) -> str:
+        """Use this tool ONLY when the seller requires human assistance.
+
+        Examples include:
+        • payment disputes
+        • refund disputes
+        • order disputes
+        • incorrect deliveries
+        • damaged orders
+
+        Never use this tool for:
+        • product updates
+        • inventory lookup
+        • order calculations
+        • pricing questions
+        • catalogue updates
+
+        Always ask for the seller's permission before calling this tool.
+
+        Args:
+            seller_name: Seller's name.
+            business_name: Seller's business name.
+            issue_type: Category of dispute (e.g. Payment Dispute, Refund Dispute, Order Dispute, Damaged Delivery).
+            summary: Short non-sensitive issue summary.
+            urgency: Optional urgency level ('High', 'Medium', 'Low').
+            language: Preferred language of communication.
+            preferred_followup: Preferred contact method.
+        """
+        logger.info(
+            f"Creating human escalation for seller '{seller_name}' ({business_name}) - issue: '{issue_type}'"
+        )
+        res = database.create_escalation(
+            seller_name=seller_name,
+            business_name=business_name,
+            issue_type=issue_type,
+            summary=summary,
+            urgency=urgency,
+            language=language,
+            preferred_followup=preferred_followup,
+        )
+
+        if "error" in res and not res.get("reference_id"):
+            return f"Failed to create escalation ticket: {res['error']}"
+
+        ref_id = res["reference_id"]
+        if res.get("is_duplicate"):
+            return (
+                f"An open support ticket already exists for {seller_name} ({business_name}) regarding '{issue_type}' "
+                f"under reference ID {ref_id}. Inform the seller that their support request is already open and being handled under reference ID {ref_id}."
+            )
+
+        return (
+            f"Support request created successfully. Reference ID is {ref_id}. "
+            f"Assigned urgency: {res['urgency']}. Status: Open. "
+            f"Inform the seller that their request has been created with reference ID {ref_id} "
+            f"and our support team will contact them using their preferred follow-up method."
+        )
 
 
 server = AgentServer()

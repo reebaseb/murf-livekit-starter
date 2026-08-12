@@ -1,6 +1,7 @@
 """Database helper module for seller memory persistence using SQLite."""
 
 import logging
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -22,7 +23,7 @@ def get_db_connection(db_path: Path | str | None = None) -> sqlite3.Connection:
 
 
 def init_db(db_path: Path | str | None = None) -> None:
-    """Initialize SQLite database and create seller_memory table if it does not exist."""
+    """Initialize SQLite database and create seller_memory and escalations tables if they do not exist."""
     try:
         with get_db_connection(db_path) as conn:
             cursor = conn.cursor()
@@ -48,8 +49,32 @@ def init_db(db_path: Path | str | None = None) -> None:
                 ON seller_memory(name, business_name);
                 """
             )
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS escalations (
+                    reference_id TEXT PRIMARY KEY,
+                    seller_name TEXT NOT NULL,
+                    business_name TEXT NOT NULL,
+                    issue_type TEXT NOT NULL,
+                    summary TEXT,
+                    urgency TEXT NOT NULL,
+                    language TEXT,
+                    preferred_followup TEXT,
+                    status TEXT DEFAULT 'Open',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            cursor.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_escalation_lookup
+                ON escalations(seller_name, business_name, issue_type, status);
+                """
+            )
             conn.commit()
-            logger.info("seller_memory table initialized successfully.")
+            logger.info(
+                "seller_memory and escalations tables initialized successfully."
+            )
     except sqlite3.Error as e:
         logger.error(f"Error initializing SQLite database: {e}")
 
@@ -343,3 +368,214 @@ def delete_seller(
     except sqlite3.Error as e:
         logger.error(f"Database error during delete_seller: {e}")
         return False
+
+
+def determine_urgency(issue_type: str, urgency_hint: Optional[str] = None) -> str:
+    """Determine urgency level based on issue type according to Day 7 rules.
+
+    Urgency rules:
+    - Payment dispute: High
+    - Damaged delivery / product: High
+    - Refund dispute: Medium
+    - Order dispute / wrong product / missing items: Medium
+    - Unknown issue: Low
+    """
+    if urgency_hint and urgency_hint.strip().capitalize() in ("High", "Medium", "Low"):
+        return urgency_hint.strip().capitalize()
+
+    clean = (issue_type or "").strip().lower()
+    if "payment" in clean or "damaged" in clean or "damage" in clean:
+        return "High"
+    elif (
+        "refund" in clean
+        or "order" in clean
+        or "delivery" in clean
+        or "missing" in clean
+        or "wrong" in clean
+    ):
+        return "Medium"
+    else:
+        return "Low"
+
+
+def sanitize_summary(summary: str) -> str:
+    """Sanitize summary text to ensure no sensitive personal info is stored."""
+    if not summary:
+        return ""
+    # Redact explicit sensitive keywords (OTP, PIN, Password, Card numbers, Bank accounts, UPI PIN)
+    sanitized = re.sub(
+        r"(?i)\b(otp|pin|password|cvv|card|account|upi|aadhaar|pan)\s*[:=]?\s*\S+",
+        r"\1: [REDACTED]",
+        summary,
+    )
+    # Redact standalone 4-16 digit numbers that look like OTPs, PINs, card numbers, or account numbers
+    sanitized = re.sub(r"\b\d{4,16}\b", "[REDACTED]", sanitized)
+    return sanitized.strip()
+
+
+def _generate_reference_id(conn: sqlite3.Connection) -> str:
+    """Generate unique reference ID in format ESC-1001, ESC-1002, ..."""
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT reference_id FROM escalations WHERE reference_id LIKE 'ESC-%'"
+    )
+    rows = cursor.fetchall()
+    max_num = 1000
+    for row in rows:
+        ref_id = row["reference_id"]
+        try:
+            num = int(ref_id.replace("ESC-", ""))
+            if num > max_num:
+                max_num = num
+        except (ValueError, AttributeError):
+            pass
+    return f"ESC-{max_num + 1}"
+
+
+def create_escalation(
+    seller_name: str,
+    business_name: str,
+    issue_type: str,
+    summary: str,
+    urgency: Optional[str] = None,
+    language: Optional[str] = None,
+    preferred_followup: Optional[str] = None,
+    db_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Create an escalation record in SQLite with duplicate checking and urgency determination.
+
+    Args:
+        seller_name: Name of seller requesting escalation.
+        business_name: Business or shop name.
+        issue_type: Category of dispute (e.g. Payment Dispute, Order Dispute, Damaged Delivery).
+        summary: Short, non-sensitive summary of issue.
+        urgency: Optional urgency level ('High', 'Medium', 'Low'). Determined automatically if omitted.
+        language: Preferred language of communication.
+        preferred_followup: Preferred contact method (e.g. Phone, WhatsApp, Call).
+        db_path: Optional custom path to SQLite database.
+
+    Returns:
+        Dictionary containing reference_id, is_duplicate flag, status, and urgency.
+    """
+    clean_seller = (seller_name or "").strip()
+    clean_business = (business_name or "").strip()
+    clean_issue = (issue_type or "").strip()
+
+    if not clean_seller or not clean_business or not clean_issue:
+        return {
+            "error": "seller_name, business_name, and issue_type are required.",
+            "is_duplicate": False,
+        }
+
+    final_urgency = determine_urgency(clean_issue, urgency)
+    clean_summary = sanitize_summary(summary or "")
+    clean_lang = (language or "").strip() or "English"
+    clean_followup = (preferred_followup or "").strip() or "Phone Call"
+
+    try:
+        with get_db_connection(db_path) as conn:
+            cursor = conn.cursor()
+            # Step 7: Duplicate prevention check
+            cursor.execute(
+                """
+                SELECT reference_id, status, created_at FROM escalations
+                WHERE LOWER(TRIM(seller_name)) = LOWER(?)
+                  AND LOWER(TRIM(business_name)) = LOWER(?)
+                  AND LOWER(TRIM(issue_type)) = LOWER(?)
+                  AND status = 'Open';
+                """,
+                (clean_seller, clean_business, clean_issue),
+            )
+            existing = cursor.fetchone()
+            if existing:
+                logger.info(
+                    f"Duplicate escalation detected for seller '{clean_seller}' issue '{clean_issue}'"
+                )
+                return {
+                    "reference_id": existing["reference_id"],
+                    "is_duplicate": True,
+                    "status": existing["status"],
+                    "issue_type": clean_issue,
+                    "urgency": final_urgency,
+                    "created_at": existing["created_at"],
+                }
+
+            # Generate reference ID (ESC-1001, ESC-1002, ...)
+            ref_id = _generate_reference_id(conn)
+            now_iso = datetime.now(timezone.utc).isoformat()
+
+            cursor.execute(
+                """
+                INSERT INTO escalations (
+                    reference_id,
+                    seller_name,
+                    business_name,
+                    issue_type,
+                    summary,
+                    urgency,
+                    language,
+                    preferred_followup,
+                    status,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Open', ?);
+                """,
+                (
+                    ref_id,
+                    clean_seller,
+                    clean_business,
+                    clean_issue,
+                    clean_summary,
+                    final_urgency,
+                    clean_lang,
+                    clean_followup,
+                    now_iso,
+                ),
+            )
+            conn.commit()
+            logger.info(f"Escalation {ref_id} created successfully for {clean_seller}")
+            return {
+                "reference_id": ref_id,
+                "is_duplicate": False,
+                "status": "Open",
+                "issue_type": clean_issue,
+                "urgency": final_urgency,
+                "created_at": now_iso,
+            }
+    except sqlite3.Error as e:
+        logger.error(f"Database error during create_escalation: {e}")
+        return {"error": str(e), "is_duplicate": False}
+
+
+def get_all_escalations(
+    db_path: Path | str | None = None,
+) -> list[dict[str, Any]]:
+    """Retrieve all escalation records sorted by creation timestamp descending (newest first).
+
+    Returns:
+        List of dictionaries containing escalation details.
+    """
+    try:
+        with get_db_connection(db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    reference_id,
+                    seller_name,
+                    business_name,
+                    issue_type,
+                    summary,
+                    urgency,
+                    language,
+                    preferred_followup,
+                    status,
+                    created_at
+                FROM escalations
+                ORDER BY created_at DESC, ROWID DESC;
+                """
+            )
+            rows = cursor.fetchall()
+            return [dict(r) for r in rows]
+    except sqlite3.Error as e:
+        logger.error(f"Database error during get_all_escalations: {e}")
+        return []

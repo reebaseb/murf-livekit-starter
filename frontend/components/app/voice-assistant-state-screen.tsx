@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
+import Link from 'next/link';
 import { Track } from 'livekit-client';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -25,6 +26,7 @@ import {
   Quotes,
   Robot,
   ShieldCheck,
+  ShieldWarning,
   Sparkle,
   SpeakerHigh,
   Storefront,
@@ -535,6 +537,22 @@ export function VoiceAssistantStateScreen({
       {...props}
     >
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="rounded-lg bg-[#2E7D32]/10 p-2 text-[#2E7D32]">
+              <Storefront size={20} weight="fill" />
+            </div>
+            <span className="text-sm font-semibold text-slate-900">Vyapaar Voice AI</span>
+          </div>
+          <Link
+            href="/escalations"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50"
+          >
+            <ShieldWarning size={16} weight="fill" className="text-amber-600" />
+            <span>Escalation Dashboard</span>
+          </Link>
+        </div>
+
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full rounded-[32px] border border-slate-200/80 bg-white/85 p-6 shadow-[0_25px_80px_rgba(15,23,42,0.08)] backdrop-blur sm:p-8 lg:p-10">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-10">
