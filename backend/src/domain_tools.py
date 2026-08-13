@@ -143,7 +143,7 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
             f"Order Calculation Breakdown:\n"
             f"{lines_str}\n"
             f"Total Calculated Order Amount: ₹{total_amount:.2f}.{warning_text}\n"
-            f"[Catalog Data Timestamp: As of today, August 10, 2026]"
+            f"[Catalog Data Timestamp: As of today]"
         )
 
     # Case 2: Product or Stock Query
@@ -162,14 +162,14 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
             return (
                 f"Catalogue Stock & Pricing Results for '{query}':\n"
                 f"{res_str}\n"
-                f"[Catalog Data Timestamp: As of today, August 10, 2026]"
+                f"[Catalog Data Timestamp: As of today]"
             )
         else:
             p_names = ", ".join([p["name"] for p in products])
             return (
                 f"No products found matching '{query}' in catalogue. "
                 f"Available products include: {p_names}. "
-                f"[Catalog Data Timestamp: As of today, August 10, 2026]"
+                f"[Catalog Data Timestamp: As of today]"
             )
 
     # Case 3: Summary catalog list if neither query nor items specified
@@ -179,5 +179,5 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
     ]
     return (
         f"Product Catalogue Summary:\n" + "\n".join(all_summary) +
-        f"\n[Catalog Data Timestamp: As of today, August 10, 2026]"
+        f"\n[Catalog Data Timestamp: As of today]"
     )

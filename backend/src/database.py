@@ -71,9 +71,30 @@ def init_db(db_path: Path | str | None = None) -> None:
                 ON escalations(seller_name, business_name, issue_type, status);
                 """
             )
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS call_analytics (
+                    call_id TEXT PRIMARY KEY,
+                    seller_name TEXT,
+                    business_name TEXT,
+                    call_type TEXT,
+                    outcome TEXT,
+                    failure_reason TEXT,
+                    duration INTEGER,
+                    channel TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            cursor.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_call_analytics_created
+                ON call_analytics(created_at DESC);
+                """
+            )
             conn.commit()
             logger.info(
-                "seller_memory and escalations tables initialized successfully."
+                "seller_memory, escalations, and call_analytics tables initialized successfully."
             )
     except sqlite3.Error as e:
         logger.error(f"Error initializing SQLite database: {e}")

@@ -1,4 +1,6 @@
 import logging
+import time
+import uuid
 
 from dotenv import load_dotenv
 from livekit import rtc
@@ -17,6 +19,7 @@ from livekit.agents import (
 from livekit.plugins import deepgram, google, murf, noise_cancellation, silero
 from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
+import analytics
 import database
 import domain_tools
 
@@ -317,7 +320,7 @@ DOMAIN DATA & TIMESTAMPS
 When answering questions about product prices, stock levels, item descriptions, categories, or order total calculations:
 
 • Always call the lookup_product_inventory_and_pricing function.
-• Always state the date or timestamp of the catalog data out loud (e.g. 'As of today, August 10th...').
+• Always state the date or timestamp of the catalog data out loud (e.g. 'As of today...').
 • Never invent or fabricate price, stock, or total figures not provided by the tool.
 
 ========================
@@ -469,8 +472,9 @@ Never promise a response time.
 
 
 class Assistant(Agent):
-    def __init__(self) -> None:
+    def __init__(self, call_state: dict | None = None) -> None:
         super().__init__(instructions=SYSTEM_PROMPT)
+        self.call_state = call_state
 
     @function_tool
     async def lookup_seller_memory(
@@ -483,6 +487,9 @@ class Assistant(Agent):
             business_name: The seller's business or shop name.
         """
         logger.info(f"Looking up seller memory for '{name}' of '{business_name}'")
+        if self.call_state:
+            self.call_state["seller_name"] = name
+            self.call_state["business_name"] = business_name
         seller = database.lookup_seller(name, business_name)
         if not seller:
             return f"No previous record found for seller {name} from {business_name}."
@@ -537,6 +544,9 @@ class Assistant(Agent):
             last_product_discussed: Most recent product discussed.
         """
         logger.info(f"Saving seller memory for '{name}' of '{business_name}'")
+        if self.call_state:
+            self.call_state["seller_name"] = name
+            self.call_state["business_name"] = business_name
         res = database.save_seller(
             name=name,
             business_name=business_name,
@@ -548,7 +558,13 @@ class Assistant(Agent):
             last_product_discussed=last_product_discussed,
         )
         if res:
+            if self.call_state:
+                self.call_state["call_type"] = "Registration"
+                self.call_state["outcome"] = "SUCCESS"
+                self.call_state["failure_reason"] = None
             return f"Successfully saved business preferences for {name} of {business_name}."
+        if self.call_state:
+            self.call_state["failure_reason"] = "Tool Failure"
         return "Failed to save seller memory due to a database issue."
 
     @function_tool
@@ -577,6 +593,9 @@ class Assistant(Agent):
             last_product_discussed: Updated last product discussed.
         """
         logger.info(f"Updating seller memory for '{name}' of '{business_name}'")
+        if self.call_state:
+            self.call_state["seller_name"] = name
+            self.call_state["business_name"] = business_name
         updates = {}
         if language_preference:
             updates["language_preference"] = language_preference
@@ -595,7 +614,18 @@ class Assistant(Agent):
             name=name, business_name=business_name, updates=updates
         )
         if res:
+            if self.call_state:
+                call_type = (
+                    "Price Update"
+                    if (popular_product or last_product_discussed)
+                    else "Product Update"
+                )
+                self.call_state["call_type"] = call_type
+                self.call_state["outcome"] = "SUCCESS"
+                self.call_state["failure_reason"] = None
             return f"Successfully updated preferences for {name} of {business_name}."
+        if self.call_state:
+            self.call_state["failure_reason"] = "Tool Failure"
         return "Failed to update seller memory."
 
     @function_tool
@@ -609,6 +639,9 @@ class Assistant(Agent):
             business_name: Seller's business name.
         """
         logger.info(f"Deleting seller memory for '{name}' of '{business_name}'")
+        if self.call_state:
+            self.call_state["seller_name"] = name
+            self.call_state["business_name"] = business_name
         success = database.delete_seller(name, business_name)
         if success:
             return f"Successfully deleted memory for {name} of {business_name}."
@@ -630,7 +663,22 @@ class Assistant(Agent):
         logger.info(
             f"Looking up product inventory and pricing query='{query}' items={items}"
         )
-        return domain_tools.lookup_catalog_and_compute(query=query, items=items)
+        try:
+            res = domain_tools.lookup_catalog_and_compute(query=query, items=items)
+            if self.call_state:
+                if items:
+                    self.call_state["call_type"] = "Order Calculation"
+                    self.call_state["outcome"] = "SUCCESS"
+                    self.call_state["failure_reason"] = None
+                elif query:
+                    self.call_state["call_type"] = "Inventory Lookup"
+                    self.call_state["outcome"] = "SUCCESS"
+                    self.call_state["failure_reason"] = None
+            return res
+        except Exception as e:
+            if self.call_state:
+                self.call_state["failure_reason"] = "Tool Failure"
+            raise e
 
     @function_tool
     async def create_escalation(
@@ -674,6 +722,10 @@ class Assistant(Agent):
         logger.info(
             f"Creating human escalation for seller '{seller_name}' ({business_name}) - issue: '{issue_type}'"
         )
+        if self.call_state:
+            self.call_state["seller_name"] = seller_name
+            self.call_state["business_name"] = business_name
+
         res = database.create_escalation(
             seller_name=seller_name,
             business_name=business_name,
@@ -685,9 +737,16 @@ class Assistant(Agent):
         )
 
         if "error" in res and not res.get("reference_id"):
+            if self.call_state:
+                self.call_state["failure_reason"] = "Tool Failure"
             return f"Failed to create escalation ticket: {res['error']}"
 
         ref_id = res["reference_id"]
+        if self.call_state:
+            self.call_state["call_type"] = "Escalation"
+            self.call_state["outcome"] = "SUCCESS"
+            self.call_state["failure_reason"] = None
+
         if res.get("is_duplicate"):
             return (
                 f"An open support ticket already exists for {seller_name} ({business_name}) regarding '{issue_type}' "
@@ -720,6 +779,43 @@ async def my_agent(ctx: JobContext):
         "room": ctx.room.name,
     }
 
+    room_name = ctx.room.name or f"voice_assistant_room_{uuid.uuid4().hex[:6]}"
+    channel = "Outbound" if room_name.startswith("outbound-") else "Browser"
+    start_time = time.time()
+
+    call_state = {
+        "call_id": room_name,
+        "seller_name": "Reba",
+        "business_name": "Heritage Studio",
+        "call_type": "Unknown",
+        "outcome": "FAILED",
+        "failure_reason": "Incomplete Task",
+        "start_time": start_time,
+        "channel": channel,
+    }
+
+    def log_session_call():
+        duration = max(1, int(time.time() - start_time))
+        if (
+            call_state["outcome"] != "SUCCESS"
+            and call_state["failure_reason"] == "Incomplete Task"
+        ):
+            if duration < 15:
+                call_state["failure_reason"] = "User Ended Call"
+
+        analytics.log_call(
+            seller_name=call_state["seller_name"],
+            business_name=call_state["business_name"],
+            call_type=call_state["call_type"],
+            outcome=call_state["outcome"],
+            failure_reason=call_state["failure_reason"],
+            duration=duration,
+            channel=call_state["channel"],
+            call_id=call_state["call_id"],
+        )
+
+    ctx.add_shutdown_callback(log_session_call)
+
     # Set up a voice AI pipeline using Murf Falcon, Gemini, Deepgram, and the LiveKit turn detector
     session = AgentSession(
         stt=deepgram.STT(model="nova-3", language="multi"),
@@ -739,7 +835,7 @@ async def my_agent(ctx: JobContext):
 
     # Start the session, which initializes the voice pipeline and warms up the models
     await session.start(
-        agent=Assistant(),
+        agent=Assistant(call_state=call_state),
         room=ctx.room,
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(
@@ -759,3 +855,4 @@ async def my_agent(ctx: JobContext):
 
 if __name__ == "__main__":
     cli.run_app(server)
+

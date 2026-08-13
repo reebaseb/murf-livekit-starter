@@ -544,13 +544,22 @@ export function VoiceAssistantStateScreen({
             </div>
             <span className="text-sm font-semibold text-slate-900">Vyapaar Voice AI</span>
           </div>
-          <Link
-            href="/escalations"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50"
-          >
-            <ShieldWarning size={16} weight="fill" className="text-amber-600" />
-            <span>Escalation Dashboard</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/analytics"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50"
+            >
+              <Sparkle size={16} weight="fill" className="text-[#2E7D32]" />
+              <span>Call Analytics</span>
+            </Link>
+            <Link
+              href="/escalations"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50"
+            >
+              <ShieldWarning size={16} weight="fill" className="text-amber-600" />
+              <span>Escalation Dashboard</span>
+            </Link>
+          </div>
         </div>
 
         <div className="flex flex-1 items-center justify-center">

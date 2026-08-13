@@ -29,9 +29,14 @@ def test_compute_order_total():
     assert "Total Calculated Order Amount" in result
 
 
-def test_trigger_outbound_inventory_scan():
+def test_trigger_outbound_inventory_scan(tmp_path):
     res = trigger_outbound_inventory_scan(
-        phone="+917067250520", seller_id="Instacart", product="Maggi", stock=10, daily_sales_rate=20.0
+        phone="+917067250520",
+        seller_id="Instacart",
+        product="Maggi",
+        stock=10,
+        daily_sales_rate=20.0,
+        db_path=tmp_path / "test_outbound.db",
     )
     assert len(res) == 1
     assert res[0]["item"]["seller_id"] == "Instacart"

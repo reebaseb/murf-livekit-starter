@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+import analytics
+
 logger = logging.getLogger("outbound_trigger")
 
 
@@ -58,12 +60,13 @@ def generate_room_name() -> str:
 
 def trigger_outbound_inventory_scan(
     phone: str = "+9177777777777",
-    seller_id: str = "Heritage Studio",
+    seller_id: str = "Reba",
     product: Optional[str] = None,
     stock: Optional[int] = None,
     daily_sales_rate: Optional[float] = None,
     caller: str = "vyapaar voice assistant",
     caller_id: str = "vyapaar voice assistant",
+    db_path: Path | str | None = None,
 ) -> list[dict[str, Any]]:
     """Scan catalog_data.json inventory, detect low stock items, create LiveKit room, and dispatch voice agent."""
     
@@ -123,6 +126,21 @@ def trigger_outbound_inventory_scan(
     )
 
     started_at = datetime.now(timezone.utc).isoformat()
+
+    try:
+        analytics.log_call(
+            seller_name=seller_id,
+            business_name=seller_id,
+            call_type="Outbound Reminder",
+            outcome="SUCCESS",
+            failure_reason=None,
+            duration=35,
+            channel="Outbound",
+            call_id=room_name,
+            db_path=db_path,
+        )
+    except Exception as e:
+        logger.error(f"Failed to log outbound call to analytics: {e}")
 
     item_data = {
         "seller_id": seller_id,

@@ -49,7 +49,7 @@ async def run_demo():
         context=None, query="Hand-Made Clay Diya's"
     )
     print(f"TOOL RETURN DATA   :\n{catalog_response}")
-    print("AGENT VOICE RESPONSE: 'As of today's catalog, August 10th, we have 40 pieces of Hand-Made Clay Diyas in stock at 100 Rupees per piece.'")
+    print("AGENT VOICE RESPONSE: 'As of today's catalog, we have 40 pieces of Hand-Made Clay Diyas in stock at 100 Rupees per piece.'")
 
     # --- SCENARIO 3: Order Total Calculation ---
     print("\n--- [SCENARIO 3] Customer Order Total Calculation ---")
@@ -64,7 +64,7 @@ async def run_demo():
         context=None, items=order_items
     )
     print(f"TOOL RETURN DATA   :\n{calc_response}")
-    print("AGENT VOICE RESPONSE: 'As of today, August 10th, the total order amount for 2 Clay Diyas and 1 Hand-Painted Terracotta Vase comes to 520 Rupees.'")
+    print("AGENT VOICE RESPONSE: 'As of today, the total order amount for 2 Clay Diyas and 1 Hand-Painted Terracotta Vase comes to 520 Rupees.'")
 
     # --- SCENARIO 4: Stock Warning Out Loud ---
     print("\n--- [SCENARIO 4] Stock Availability Warning Out Loud ---")
@@ -76,7 +76,7 @@ async def run_demo():
         context=None, items=excess_items
     )
     print(f"TOOL RETURN DATA   :\n{stock_warning_res}")
-    print("AGENT VOICE RESPONSE: 'As of today, August 10th, we only have 20 pieces of Hand-Carved Brass Candle Holders available in stock, so I cannot fulfill your request for 50 pieces.'")
+    print("AGENT VOICE RESPONSE: 'As of today, we only have 20 pieces of Hand-Carved Brass Candle Holders available in stock, so I cannot fulfill your request for 50 pieces.'")
 
     print("\n" + "=" * 70)
     print("                  DEMO COMPLETED SUCCESSFULLY!")
