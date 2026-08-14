@@ -22,7 +22,7 @@ def load_catalog_data() -> dict[str, Any]:
     """Load catalogue data from JSON file or return default fallback catalog."""
     if CATALOG_FILE_PATH.exists():
         try:
-            with open(CATALOG_FILE_PATH, "r", encoding="utf-8") as f:
+            with open(CATALOG_FILE_PATH, encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             logger.error(f"Error reading catalog JSON file: {e}")
@@ -39,7 +39,7 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 450.0,
                 "stock_quantity": 40,
                 "unit": "piece",
-                "description": "Handcrafted bohemian cotton macrame wall hanging for home decor"
+                "description": "Handcrafted bohemian cotton macrame wall hanging for home decor",
             },
             {
                 "product_id": "P102",
@@ -48,7 +48,7 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 320.0,
                 "stock_quantity": 25,
                 "unit": "piece",
-                "description": "Artisanal hand-painted floral clay flower vase"
+                "description": "Artisanal hand-painted floral clay flower vase",
             },
             {
                 "product_id": "P103",
@@ -57,7 +57,7 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 550.0,
                 "stock_quantity": 30,
                 "unit": "piece",
-                "description": "Carved wooden elephant figurine painted with traditional colors"
+                "description": "Carved wooden elephant figurine painted with traditional colors",
             },
             {
                 "product_id": "P104",
@@ -66,7 +66,7 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 680.0,
                 "stock_quantity": 50,
                 "unit": "set (5 pcs)",
-                "description": "Ethnic woven cotton cushion covers with mirror work"
+                "description": "Ethnic woven cotton cushion covers with mirror work",
             },
             {
                 "product_id": "P105",
@@ -75,7 +75,7 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 480.0,
                 "stock_quantity": 20,
                 "unit": "piece",
-                "description": "Solid polished brass vintage traditional candle stand"
+                "description": "Solid polished brass vintage traditional candle stand",
             },
             {
                 "product_id": "P106",
@@ -84,13 +84,15 @@ def load_catalog_data() -> dict[str, Any]:
                 "unit_price_inr": 290.0,
                 "stock_quantity": 75,
                 "unit": "piece",
-                "description": "Eco-friendly handwoven natural bamboo organizer basket"
-            }
-        ]
+                "description": "Eco-friendly handwoven natural bamboo organizer basket",
+            },
+        ],
     }
 
 
-def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list[dict[str, Any]]] = None) -> str:
+def lookup_catalog_and_compute(
+    query: Optional[str] = None, items: Optional[list[dict[str, Any]]] = None
+) -> str:
     """Lookup product stock/price or compute total for an order list from catalogue data.
 
     Args:
@@ -129,12 +131,14 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
                     stock_warnings.append(
                         f"Warning: Requested {qty} of '{matched['name']}', but only {stock} {matched['unit']}(s) available in stock!"
                     )
-                
+
                 breakdown_lines.append(
                     f"• {matched['name']}: {qty} {matched['unit']}(s) @ ₹{unit_price:.2f} each = ₹{item_total:.2f}"
                 )
             else:
-                breakdown_lines.append(f"• Item '{item.get('product')}' not found in catalogue.")
+                breakdown_lines.append(
+                    f"• Item '{item.get('product')}' not found in catalogue."
+                )
 
         warning_text = (" " + " ".join(stock_warnings)) if stock_warnings else ""
         lines_str = "\n".join(breakdown_lines)
@@ -151,8 +155,14 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
         clean_q = query.strip().lower()
         results = []
         for p in products:
-            if clean_q in p["name"].lower() or clean_q in p["category"].lower() or clean_q in p.get("description", "").lower():
-                desc_str = f" | Description: {p['description']}" if "description" in p else ""
+            if (
+                clean_q in p["name"].lower()
+                or clean_q in p["category"].lower()
+                or clean_q in p.get("description", "").lower()
+            ):
+                desc_str = (
+                    f" | Description: {p['description']}" if "description" in p else ""
+                )
                 results.append(
                     f"• {p['name']} ({p['category']}): Price = ₹{p['unit_price_inr']:.2f} per {p['unit']} | Stock Available = {p['stock_quantity']} {p['unit']}(s){desc_str}."
                 )
@@ -178,6 +188,7 @@ def lookup_catalog_and_compute(query: Optional[str] = None, items: Optional[list
         for p in products
     ]
     return (
-        f"Product Catalogue Summary:\n" + "\n".join(all_summary) +
-        f"\n[Catalog Data Timestamp: As of today]"
+        "Product Catalogue Summary:\n"
+        + "\n".join(all_summary)
+        + "\n[Catalog Data Timestamp: As of today]"
     )

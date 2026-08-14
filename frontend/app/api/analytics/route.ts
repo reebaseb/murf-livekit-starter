@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
+import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'path';
-import fs from 'fs';
 
 export const revalidate = 0;
 
@@ -14,7 +14,7 @@ export async function GET() {
       'Tool Failure': 0,
       'API Failure': 0,
       'Incomplete Task': 0,
-      'Unknown': 0,
+      Unknown: 0,
     };
 
     if (!fs.existsSync(dbPath)) {
@@ -53,11 +53,15 @@ export async function GET() {
     const totalRow = totalStmt.get() as { total: number } | undefined;
     const total = totalRow?.total || 0;
 
-    const successStmt = db.prepare(`SELECT COUNT(*) as cnt FROM call_analytics WHERE outcome = 'SUCCESS'`);
+    const successStmt = db.prepare(
+      `SELECT COUNT(*) as cnt FROM call_analytics WHERE outcome = 'SUCCESS'`
+    );
     const successRow = successStmt.get() as { cnt: number } | undefined;
     const successful = successRow?.cnt || 0;
 
-    const failedStmt = db.prepare(`SELECT COUNT(*) as cnt FROM call_analytics WHERE outcome = 'FAILED'`);
+    const failedStmt = db.prepare(
+      `SELECT COUNT(*) as cnt FROM call_analytics WHERE outcome = 'FAILED'`
+    );
     const failedRow = failedStmt.get() as { cnt: number } | undefined;
     const failed = failedRow?.cnt || 0;
 

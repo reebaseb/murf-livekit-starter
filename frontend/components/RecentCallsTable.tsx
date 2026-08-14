@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, User, CheckCircle2, XCircle, Globe, PhoneCall } from 'lucide-react';
+import { CheckCircle2, Clock, Globe, PhoneCall, User, XCircle } from 'lucide-react';
 
 export interface CallRecord {
   call_id: string;
@@ -89,13 +89,13 @@ export function RecentCallsTable({ calls }: RecentCallsTableProps) {
     <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
       <div className="border-b border-slate-100 px-6 py-4">
         <h2 className="text-lg font-bold text-slate-900">Recent Calls</h2>
-        <p className="text-xs text-slate-500">Latest completed voice agent conversations (newest first)</p>
+        <p className="text-xs text-slate-500">
+          Latest completed voice agent conversations (newest first)
+        </p>
       </div>
 
       {calls.length === 0 ? (
-        <div className="p-12 text-center text-sm text-slate-500">
-          No calls recorded yet.
-        </div>
+        <div className="p-12 text-center text-sm text-slate-500">No calls recorded yet.</div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -113,7 +113,7 @@ export function RecentCallsTable({ calls }: RecentCallsTableProps) {
             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
               {calls.map((call) => (
                 <tr key={call.call_id} className="transition-colors hover:bg-slate-50/60">
-                  <td className="whitespace-nowrap px-6 py-4 text-slate-500">
+                  <td className="px-6 py-4 whitespace-nowrap text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5 text-slate-400" />
                       <span>{formatDate(call.created_at)}</span>
@@ -122,25 +122,29 @@ export function RecentCallsTable({ calls }: RecentCallsTableProps) {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="font-semibold text-slate-900">{call.seller_name || 'Unknown'}</span>
+                      <span className="font-semibold text-slate-900">
+                        {call.seller_name || 'Unknown'}
+                      </span>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-slate-600">{call.business_name || 'Unknown'}</td>
                   <td className="px-6 py-4">
-                    <span className="font-semibold text-slate-800">{call.call_type || 'Unknown'}</span>
+                    <span className="font-semibold text-slate-800">
+                      {call.call_type || 'Unknown'}
+                    </span>
                   </td>
                   <td className="px-6 py-4">{getChannelBadge(call.channel)}</td>
                   <td className="px-6 py-4">
                     <div className="flex flex-col gap-0.5">
                       {getStatusBadge(call.outcome, call.failure_reason)}
                       {call.outcome?.toUpperCase() === 'FAILED' && call.failure_reason && (
-                        <span className="text-[10px] text-slate-400 font-normal pl-1">
+                        <span className="pl-1 text-[10px] font-normal text-slate-400">
                           {call.failure_reason}
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 font-mono text-slate-600">
+                  <td className="px-6 py-4 font-mono whitespace-nowrap text-slate-600">
                     {formatDuration(call.duration)}
                   </td>
                 </tr>

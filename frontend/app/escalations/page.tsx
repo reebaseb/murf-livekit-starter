@@ -3,16 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Info,
   RefreshCw,
   ShieldAlert,
   Store,
-  User,
-  Clock,
   Tag,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
+  User,
 } from 'lucide-react';
 
 interface Escalation {
@@ -117,7 +117,7 @@ export default function EscalationsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAFAF7] px-4 py-8 sm:px-6 lg:px-8 text-slate-900">
+    <main className="min-h-screen bg-[#FAFAF7] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Navigation & Header */}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -254,7 +254,7 @@ export default function EscalationsPage() {
                           {item.summary || 'No summary provided.'}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-slate-500">
+                      <td className="px-6 py-4 whitespace-nowrap text-slate-500">
                         <div className="flex items-center gap-1.5">
                           <Clock className="h-3.5 w-3.5 text-slate-400" />
                           <span>{formatDate(item.created_at)}</span>

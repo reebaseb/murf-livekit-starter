@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, RefreshCw, BarChart2, ShieldAlert, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BarChart2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { AnalyticsCards } from '@/components/AnalyticsCards';
-import { RecentCallsTable, CallRecord } from '@/components/RecentCallsTable';
 import { FailureBreakdown } from '@/components/FailureBreakdown';
+import { CallRecord, RecentCallsTable } from '@/components/RecentCallsTable';
 
 interface Metrics {
   total_calls: number;
@@ -87,7 +87,7 @@ export function AnalyticsDashboard() {
   }, [fetchAnalytics]);
 
   return (
-    <main className="min-h-screen bg-[#FAFAF7] px-4 py-8 sm:px-6 lg:px-8 text-slate-900">
+    <main className="min-h-screen bg-[#FAFAF7] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-8">
         {/* Navigation & Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -147,7 +147,9 @@ export function AnalyticsDashboard() {
         {initialLoading && !hasLoadedRef.current ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <RefreshCw className="h-8 w-8 animate-spin text-[#2E7D32]" />
-            <p className="mt-3 text-sm font-medium text-slate-600">Loading call analytics data...</p>
+            <p className="mt-3 text-sm font-medium text-slate-600">
+              Loading call analytics data...
+            </p>
           </div>
         ) : (
           <>

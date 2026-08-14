@@ -77,9 +77,15 @@ function VoiceWaveVisualizer({ state, accent }: { state: AssistantUiState; accen
 function LiveTranscript({ className }: { className?: string }) {
   const { messages, send } = useSessionMessages();
   const { state: agentState } = useAgent();
+  const { agentAttributes } = useVoiceAssistant();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [inputText, setInputText] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const activeAgentAttr = agentAttributes?.active_agent || 'Anisha';
+  const speakerLabel = activeAgentAttr.includes('Karan')
+    ? '🟠 Karan speaking'
+    : '🟢 Anisha speaking';
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -119,151 +125,158 @@ function LiveTranscript({ className }: { className?: string }) {
   };
 
   return (
-    <div
-      className={[
-        'flex h-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <div className="mb-3 flex shrink-0 items-center justify-between border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="rounded-lg bg-[#2E7D32]/10 p-1.5 text-[#2E7D32]">
-            <ChatText size={18} weight="fill" />
-          </div>
-          <div>
-            <h4 className="text-xs font-semibold text-slate-900">Live Transcript</h4>
-            <p className="text-[10px] text-slate-500">Real-time conversation feed</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={handleCopyTranscript}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100"
-              title="Copy Transcript"
-            >
-              {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-          )}
-
-          {agentState === 'speaking' ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-              Speaking
-            </span>
-          ) : agentState === 'listening' ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
-              Listening
-            </span>
-          ) : agentState === 'thinking' ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/60 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700">
-              <Sparkle size={12} className="animate-spin text-blue-600" />
-              Thinking
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-slate-400">
-              {messages.length} messages
-            </span>
-          )}
-        </div>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between px-1 text-xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-2xs">
+          {speakerLabel}
+        </span>
       </div>
-
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto pr-1 text-xs">
-        {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center p-4 text-center">
-            <div className="mb-2 rounded-full bg-[#2E7D32]/10 p-3 text-[#2E7D32]">
-              <Quotes size={24} weight="fill" />
-            </div>
-            <p className="text-xs font-medium text-slate-700">No conversation messages yet</p>
-            <p className="mt-1 max-w-[220px] text-[11px] text-slate-500">
-              Start speaking into your mic or type a message below to talk to the assistant.
-            </p>
-          </div>
-        ) : (
-          messages.map((item) => {
-            const isUser = item.from?.isLocal || item.type === 'userTranscript';
-            const timeStr = item.timestamp
-              ? new Date(item.timestamp).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })
-              : '';
-
-            return (
-              <div
-                key={item.id}
-                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-              >
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] text-slate-400">
-                  {isUser ? (
-                    <>
-                      <span>{timeStr}</span>
-                      <span className="font-semibold text-slate-700">You</span>
-                      <User size={12} weight="bold" className="text-slate-600" />
-                    </>
-                  ) : (
-                    <>
-                      <Robot size={12} weight="bold" className="text-[#2E7D32]" />
-                      <span className="font-semibold text-[#2E7D32]">Assistant</span>
-                      <span>{timeStr}</span>
-                    </>
-                  )}
-                </div>
-                <div
-                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                    isUser
-                      ? 'rounded-tr-none bg-[#2E7D32] text-white shadow-xs'
-                      : 'rounded-tl-none border border-slate-200/80 bg-slate-100 text-slate-900'
-                  }`}
-                >
-                  {item.message}
-                </div>
-              </div>
-            );
-          })
-        )}
-
-        {agentState === 'thinking' && (
-          <div className="flex flex-col items-start">
-            <div className="mb-1 flex items-center gap-1.5 text-[10px] text-slate-400">
-              <Robot size={12} weight="bold" className="text-[#2E7D32]" />
-              <span className="font-semibold text-[#2E7D32]">Assistant</span>
-            </div>
-            <div className="flex items-center gap-2 rounded-2xl rounded-tl-none border border-slate-200/80 bg-slate-100 px-3.5 py-2.5 text-xs text-slate-600">
-              <Sparkle size={14} className="animate-spin text-[#2E7D32]" />
-              <span>Thinking of response...</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <form
-        onSubmit={handleSendMessage}
-        className="mt-3 flex shrink-0 items-center gap-2 border-t border-slate-100 pt-3"
+      <div
+        className={[
+          'flex h-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Type a message or speak..."
-          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#2E7D32] focus:ring-2 focus:ring-[#2E7D32]/30 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!inputText.trim()}
-          className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#2E7D32] p-2 text-white transition-colors hover:bg-[#24672A] disabled:cursor-not-allowed disabled:opacity-50"
-          title="Send Message"
+        <div className="mb-3 flex shrink-0 items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <div className="rounded-lg bg-[#2E7D32]/10 p-1.5 text-[#2E7D32]">
+              <ChatText size={18} weight="fill" />
+            </div>
+            <div>
+              <h4 className="text-xs font-semibold text-slate-900">Live Transcript</h4>
+              <p className="text-[10px] text-slate-500">Real-time conversation feed</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleCopyTranscript}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100"
+                title="Copy Transcript"
+              >
+                {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            )}
+
+            {agentState === 'speaking' ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                Speaking
+              </span>
+            ) : agentState === 'listening' ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
+                Listening
+              </span>
+            ) : agentState === 'thinking' ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/60 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                <Sparkle size={12} className="animate-spin text-blue-600" />
+                Thinking
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-400">
+                {messages.length} messages
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto pr-1 text-xs">
+          {messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center p-4 text-center">
+              <div className="mb-2 rounded-full bg-[#2E7D32]/10 p-3 text-[#2E7D32]">
+                <Quotes size={24} weight="fill" />
+              </div>
+              <p className="text-xs font-medium text-slate-700">No conversation messages yet</p>
+              <p className="mt-1 max-w-[220px] text-[11px] text-slate-500">
+                Start speaking into your mic or type a message below to talk to the assistant.
+              </p>
+            </div>
+          ) : (
+            messages.map((item) => {
+              const isUser = item.from?.isLocal || item.type === 'userTranscript';
+              const timeStr = item.timestamp
+                ? new Date(item.timestamp).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })
+                : '';
+
+              return (
+                <div
+                  key={item.id}
+                  className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+                >
+                  <div className="mb-1 flex items-center gap-1.5 text-[10px] text-slate-400">
+                    {isUser ? (
+                      <>
+                        <span>{timeStr}</span>
+                        <span className="font-semibold text-slate-700">You</span>
+                        <User size={12} weight="bold" className="text-slate-600" />
+                      </>
+                    ) : (
+                      <>
+                        <Robot size={12} weight="bold" className="text-[#2E7D32]" />
+                        <span className="font-semibold text-[#2E7D32]">Assistant</span>
+                        <span>{timeStr}</span>
+                      </>
+                    )}
+                  </div>
+                  <div
+                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                      isUser
+                        ? 'rounded-tr-none bg-[#2E7D32] text-white shadow-xs'
+                        : 'rounded-tl-none border border-slate-200/80 bg-slate-100 text-slate-900'
+                    }`}
+                  >
+                    {item.message}
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {agentState === 'thinking' && (
+            <div className="flex flex-col items-start">
+              <div className="mb-1 flex items-center gap-1.5 text-[10px] text-slate-400">
+                <Robot size={12} weight="bold" className="text-[#2E7D32]" />
+                <span className="font-semibold text-[#2E7D32]">Assistant</span>
+              </div>
+              <div className="flex items-center gap-2 rounded-2xl rounded-tl-none border border-slate-200/80 bg-slate-100 px-3.5 py-2.5 text-xs text-slate-600">
+                <Sparkle size={14} className="animate-spin text-[#2E7D32]" />
+                <span>Thinking of response...</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={handleSendMessage}
+          className="mt-3 flex shrink-0 items-center gap-2 border-t border-slate-100 pt-3"
         >
-          <PaperPlaneRight size={14} weight="fill" />
-        </button>
-      </form>
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="Type a message or speak..."
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#2E7D32] focus:ring-2 focus:ring-[#2E7D32]/30 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!inputText.trim()}
+            className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#2E7D32] p-2 text-white transition-colors hover:bg-[#24672A] disabled:cursor-not-allowed disabled:opacity-50"
+            title="Send Message"
+          >
+            <PaperPlaneRight size={14} weight="fill" />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
@@ -307,6 +320,9 @@ export function VoiceAssistantStateScreen({
   className,
   ...props
 }: VoiceAssistantStateScreenProps) {
+  const { agentAttributes } = useVoiceAssistant();
+  const activeAgent = agentAttributes?.active_agent || 'Vyapaar Voice Assistant';
+
   const content = (() => {
     switch (state) {
       case 'connecting':
@@ -544,6 +560,22 @@ export function VoiceAssistantStateScreen({
             </div>
             <span className="text-sm font-semibold text-slate-900">Vyapaar Voice AI</span>
           </div>
+          {/* {(state === 'listening' || state === 'speaking' || state === 'connecting') && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs">
+              <span>
+                Talking to{' '}
+                {activeAgent.includes('Connecting') ? (
+                  <span className="font-bold text-blue-700">🔄 {activeAgent}</span>
+                ) : activeAgent.includes('Returning') ? (
+                  <span className="font-bold text-blue-700">🔄 {activeAgent}</span>
+                ) : activeAgent.includes('Karan') ? (
+                  <span className="font-bold text-amber-700">🟠 {activeAgent}</span>
+                ) : (
+                  <span className="font-bold text-emerald-700">🟢 {activeAgent}</span>
+                )}
+              </span>
+            </div>
+          )} */}
           <div className="flex items-center gap-2">
             <Link
               href="/analytics"

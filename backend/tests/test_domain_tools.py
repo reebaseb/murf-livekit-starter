@@ -1,6 +1,7 @@
 """Tests for catalogue domain tools and outbound trigger scan."""
 
 import pytest
+
 from agent import Assistant
 from domain_tools import lookup_catalog_and_compute
 from outbound_trigger import trigger_outbound_inventory_scan
@@ -8,7 +9,7 @@ from outbound_trigger import trigger_outbound_inventory_scan
 
 def test_lookup_product_inventory_by_query():
     result = lookup_catalog_and_compute(query="Diya")
-    assert "Hand-Made Clay Diya's" in result
+    assert "Hand-Painted Clay Diya" in result
     assert "Stock Available" in result
     assert "Timestamp" in result or "2026" in result
 
@@ -21,7 +22,7 @@ def test_lookup_product_not_found():
 
 def test_compute_order_total():
     items = [
-        {"product": "Hand-Made Clay Diya's", "quantity": 2},
+        {"product": "Hand-Painted Clay Diya", "quantity": 2},
         {"product": "Hand-Painted Terracotta Vase", "quantity": 1},
     ]
     result = lookup_catalog_and_compute(items=items)
@@ -48,5 +49,7 @@ def test_trigger_outbound_inventory_scan(tmp_path):
 @pytest.mark.asyncio
 async def test_assistant_catalog_tool_integration():
     assistant = Assistant()
-    inventory_res = await assistant.lookup_product_inventory_and_pricing(context=None, query="Vase")
+    inventory_res = await assistant.lookup_product_inventory_and_pricing(
+        context=None, query="Vase"
+    )
     assert "Hand-Painted Terracotta Vase" in inventory_res or "Stock" in inventory_res

@@ -1,6 +1,7 @@
 """Tests for database seller memory module."""
 
 import pytest
+
 from database import delete_seller, init_db, lookup_seller, save_seller, update_seller
 
 
@@ -11,36 +12,65 @@ def clean_db(tmp_path):
     return db_file
 
 
-def test_init_db(clean_db):
-    assert clean_db.exists()
-
-
 def test_save_and_lookup_seller(clean_db):
-    res = save_seller("Rajesh", "Rajesh Handicrafts", popular_product="Clay Diyas", db_path=clean_db)
-    assert res is not None
-    assert res["name"] == "Rajesh"
-    assert res["business_name"] == "Rajesh Handicrafts"
-
-    found = lookup_seller("Rajesh", "Rajesh Handicrafts", db_path=clean_db)
-    assert found is not None
-    assert found["popular_product"] == "Clay Diyas"
-
-
-def test_update_seller(clean_db):
-    save_seller("Rajesh", "Rajesh Handicrafts", business_type="Pottery", db_path=clean_db)
-    updated = update_seller(
-        "Rajesh",
-        "Rajesh Handicrafts",
-        updates={"preferred_delivery_slot": "Morning"},
+    res = save_seller(
+        name="Rajesh",
+        business_name="Rajesh Handicrafts",
+        language_preference="Hindi",
+        business_type="Handicrafts",
+        popular_product="Clay Diyas",
+        usual_order_quantity="100 pieces",
+        preferred_delivery_slot="Morning 10 AM",
+        last_product_discussed="Clay Diyas",
         db_path=clean_db,
     )
-    assert updated is not None
-    assert updated["business_type"] == "Pottery"
-    assert updated["preferred_delivery_slot"] == "Morning"
+    assert bool(res) is True
+
+    seller = lookup_seller("Rajesh", "Rajesh Handicrafts", db_path=clean_db)
+    assert seller is not None
+    assert seller["name"] == "Rajesh"
+    assert seller["business_name"] == "Rajesh Handicrafts"
+    assert seller["language_preference"] == "Hindi"
+    assert seller["popular_product"] == "Clay Diyas"
 
 
-def test_delete_seller(clean_db):
-    save_seller("Rajesh", "Rajesh Handicrafts", db_path=clean_db)
-    deleted = delete_seller("Rajesh", "Rajesh Handicrafts", db_path=clean_db)
-    assert deleted is True
-    assert lookup_seller("Rajesh", "Rajesh Handicrafts", db_path=clean_db) is None
+def test_lookup_nonexistent_seller(clean_db):
+    seller = lookup_seller("NonExistent", "Unknown Shop", db_path=clean_db)
+    assert seller is None
+
+
+def test_update_seller_memory(clean_db):
+    save_seller(
+        name="Anita",
+        business_name="Anita Organics",
+        language_preference="English",
+        popular_product="Organic Soap",
+        db_path=clean_db,
+    )
+
+    update_res = update_seller(
+        name="Anita",
+        business_name="Anita Organics",
+        updates={"preferred_delivery_slot": "Evening 5 PM"},
+        db_path=clean_db,
+    )
+    assert bool(update_res) is True
+
+    seller = lookup_seller("Anita", "Anita Organics", db_path=clean_db)
+    assert seller["preferred_delivery_slot"] == "Evening 5 PM"
+    assert seller["popular_product"] == "Organic Soap"
+
+
+def test_delete_seller_memory(clean_db):
+    save_seller(
+        name="Vikram",
+        business_name="Vikram Pottery",
+        popular_product="Clay Pots",
+        db_path=clean_db,
+    )
+
+    del_res = delete_seller("Vikram", "Vikram Pottery", db_path=clean_db)
+    assert del_res is True
+
+    seller = lookup_seller("Vikram", "Vikram Pottery", db_path=clean_db)
+    assert seller is None

@@ -28,7 +28,7 @@ def load_catalog_products() -> list[dict[str, Any]]:
     for p in possible_paths:
         if p.exists():
             try:
-                with open(p, "r", encoding="utf-8") as f:
+                with open(p, encoding="utf-8") as f:
                     data = json.load(f)
                     return data.get("products", [])
             except Exception as e:
@@ -69,7 +69,7 @@ def trigger_outbound_inventory_scan(
     db_path: Path | str | None = None,
 ) -> list[dict[str, Any]]:
     """Scan catalog_data.json inventory, detect low stock items, create LiveKit room, and dispatch voice agent."""
-    
+
     # 1. Log Inventory scan started
     logger.info("Inventory scan started")
 
@@ -99,16 +99,28 @@ def trigger_outbound_inventory_scan(
             sorted_products = sorted(
                 catalog_products, key=lambda x: x.get("stock_quantity", 999)
             )
-            selected_product = sorted_products[0] if sorted_products else {
-                "name": "Hand-Carved Brass Candle Holder",
-                "stock_quantity": 20,
-            }
+            selected_product = (
+                sorted_products[0]
+                if sorted_products
+                else {
+                    "name": "Hand-Carved Brass Candle Holder",
+                    "stock_quantity": 20,
+                }
+            )
 
     product_name = selected_product.get("name", "Hand-Carved Brass Candle Holder")
-    actual_stock = stock if stock is not None and product == "Maggi" else selected_product.get("stock_quantity", 20)
+    actual_stock = (
+        stock
+        if stock is not None and product == "Maggi"
+        else selected_product.get("stock_quantity", 20)
+    )
 
     sales_rate = daily_sales_rate if daily_sales_rate is not None else 480.0
-    coverage_days = 0.5 if (daily_sales_rate is None and sales_rate == 480.0) else (round(actual_stock / sales_rate, 2) if sales_rate > 0 else 0.5)
+    coverage_days = (
+        0.5
+        if (daily_sales_rate is None and sales_rate == 480.0)
+        else (round(actual_stock / sales_rate, 2) if sales_rate > 0 else 0.5)
+    )
     is_low_stock = actual_stock <= 30 or coverage_days < 2.0
 
     if is_low_stock:
@@ -177,13 +189,23 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Run catalog inventory scan and trigger outbound call via LiveKit voice agent."
     )
-    parser.add_argument("--phone", default="+9177777777777", help="Seller destination phone number")
+    parser.add_argument(
+        "--phone", default="+9177777777777", help="Seller destination phone number"
+    )
     parser.add_argument("--seller", default="Heritage Studio", help="Seller name / ID")
-    parser.add_argument("--product", help="Optional product name from catalog_data.json")
+    parser.add_argument(
+        "--product", help="Optional product name from catalog_data.json"
+    )
     parser.add_argument("--stock", type=int, help="Optional override stock quantity")
-    parser.add_argument("--daily-sales-rate", type=float, help="Optional override daily sales rate")
-    parser.add_argument("--caller", default="vyapaar voice assistant", help="Agent caller name")
-    parser.add_argument("--caller-id", default="vyapaar voice assistant", help="Agent caller ID")
+    parser.add_argument(
+        "--daily-sales-rate", type=float, help="Optional override daily sales rate"
+    )
+    parser.add_argument(
+        "--caller", default="vyapaar voice assistant", help="Agent caller name"
+    )
+    parser.add_argument(
+        "--caller-id", default="vyapaar voice assistant", help="Agent caller ID"
+    )
     return parser.parse_args()
 
 

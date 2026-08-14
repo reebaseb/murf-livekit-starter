@@ -43,9 +43,7 @@ def get_dashboard_metrics(db_path: Path | str | None = None) -> dict[str, Any]:
             failed_calls = cursor.fetchone()[0] or 0
 
             success_rate = (
-                round((successful_calls / total_calls) * 100)
-                if total_calls > 0
-                else 0
+                round((successful_calls / total_calls) * 100) if total_calls > 0 else 0
             )
 
             return {
@@ -84,7 +82,7 @@ def get_recent_calls(
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT 
+                SELECT
                     call_id,
                     seller_name,
                     business_name,
@@ -121,7 +119,7 @@ def get_failure_breakdown(db_path: Path | str | None = None) -> dict[str, int]:
         Dictionary mapping failure reason category to count.
     """
     database.init_db(db_path)
-    breakdown = {reason: 0 for reason in STANDARD_FAILURE_REASONS}
+    breakdown = dict.fromkeys(STANDARD_FAILURE_REASONS, 0)
 
     try:
         with database.get_db_connection(db_path) as conn:

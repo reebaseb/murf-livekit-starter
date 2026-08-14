@@ -69,7 +69,9 @@ def log_call(
 
     raw_call_type = (call_type or "").strip()
     final_call_type = (
-        raw_call_type if raw_call_type in VALID_CALL_TYPES else (raw_call_type or "Unknown")
+        raw_call_type
+        if raw_call_type in VALID_CALL_TYPES
+        else (raw_call_type or "Unknown")
     )
 
     final_outcome = outcome.strip().upper() if outcome else "FAILED"
@@ -112,7 +114,9 @@ def log_call(
         with database.get_db_connection(db_path) as conn:
             cursor = conn.cursor()
             # Check for existing record to prevent duplicate entries
-            cursor.execute("SELECT call_id FROM call_analytics WHERE call_id = ?", (final_call_id,))
+            cursor.execute(
+                "SELECT call_id FROM call_analytics WHERE call_id = ?", (final_call_id,)
+            )
             existing = cursor.fetchone()
 
             if existing:
@@ -139,7 +143,9 @@ def log_call(
                         final_call_id,
                     ),
                 )
-                logger.info(f"Updated existing call_analytics record call_id={final_call_id}")
+                logger.info(
+                    f"Updated existing call_analytics record call_id={final_call_id}"
+                )
             else:
                 cursor.execute(
                     """
@@ -171,7 +177,9 @@ def log_call(
 
             conn.commit()
 
-            cursor.execute("SELECT * FROM call_analytics WHERE call_id = ?", (final_call_id,))
+            cursor.execute(
+                "SELECT * FROM call_analytics WHERE call_id = ?", (final_call_id,)
+            )
             row = cursor.fetchone()
             return dict(row) if row else {}
     except sqlite3.Error as e:

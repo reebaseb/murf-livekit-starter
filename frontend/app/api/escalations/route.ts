@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
+import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'path';
-import fs from 'fs';
 
 export const revalidate = 0;
 
@@ -15,7 +15,7 @@ export async function GET() {
     }
 
     const db = new DatabaseSync(dbPath);
-    
+
     // Ensure table exists before querying
     db.exec(`
       CREATE TABLE IF NOT EXISTS escalations (

@@ -1,6 +1,6 @@
 'use client';
 
-import { PhoneOff, Wrench, AlertTriangle, FileQuestion, HelpCircle } from 'lucide-react';
+import { AlertTriangle, FileQuestion, HelpCircle, PhoneOff, Wrench } from 'lucide-react';
 
 interface FailureBreakdownProps {
   breakdown: Record<string, number>;
@@ -54,7 +54,9 @@ export function FailureBreakdown({ breakdown }: FailureBreakdownProps) {
     <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
       <div className="mb-4">
         <h2 className="text-lg font-bold text-slate-900">Failure Breakdown</h2>
-        <p className="text-xs text-slate-500">Categorized breakdown of unsuccessful conversation logs from SQLite</p>
+        <p className="text-xs text-slate-500">
+          Categorized breakdown of unsuccessful conversation logs from SQLite
+        </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
